@@ -1,0 +1,29 @@
+# -*- coding: utf-8 -*-
+# 端点配置文件
+
+# LLM模型配置
+models:
+  default:
+    type: qwen
+    model: qwen-plus
+    api_key: ${DASHSCOPE_API_KEY}
+    temperature: 0.1
+
+# 向量存储配置 (Neo4j)
+vector_store:
+  uri: bolt://${NEO4J_HOST}:${NEO4J_PORT}
+  user: neo4j
+  password: ${NEO4J_PASSWORD}
+  llm_model: qwen-plus
+
+# 数据库配置 (MySQL)
+database:
+  url: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}?charset=utf8mb4
+
+# Tracker存储配置
+tracker_store:
+  type: memory
+
+# NLG配置
+nlg:
+  rephrase_enabled: false

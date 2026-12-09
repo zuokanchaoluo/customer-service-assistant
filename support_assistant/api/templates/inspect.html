@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:;">
+    <title>智能客服助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --surface: #fff;
+            --canvas: #f4f6fb;
+            --muted-surface: #f6f8fd;
+            --ink: #19223b;
+            --muted: #576481;
+            --line: #e2e7f2;
+            --accent: #4054ce;
+            --accent-hover: #3043b4;
+            --accent-light: #edf0ff;
+            --mono: "Cascadia Mono", Consolas, monospace;
+        }
+
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 36rem;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(ellipse at 32% -15%, #e7ecff, transparent 53%), var(--canvas);
+            color: var(--ink);
+            font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+        }
+
+        h1, h2, h3, p { margin: 0; }
+        h2 { font-size: 18px; font-weight: 700; }
+        h3 { font-size: 13px; font-weight: 700; }
+        button, input { font: inherit; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: .55; }
+
+        button:focus-visible, input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .appbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .appbar-inner {
+            min-height: 68px;
+            width: min(100%, 1480px);
+            margin: auto;
+            padding: 0 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand h1 { font-size: 19px; font-weight: 750; letter-spacing: .02em; }
+
+        .chat-mark {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 37px;
+            height: 37px;
+            flex-shrink: 0;
+            border-radius: 12px;
+            background: var(--accent);
+            color: white;
+        }
+
+        .chat-mark::before {
+            content: "";
+            width: .52em;
+            height: .39em;
+            border: .05em solid currentColor;
+            border-radius: .15em;
+            background: radial-gradient(circle, currentColor 56%, transparent 62%) center / .14em .14em repeat-x;
+            background-clip: content-box;
+            padding-inline: .06em;
+        }
+
+        .chat-mark::after {
+            content: "";
+            position: absolute;
+            left: 28%;
+            top: 62%;
+            width: .13em;
+            height: .13em;
+            border-inline-start: .05em solid currentColor;
+            border-block-end: .05em solid currentColor;
+            transform: skewY(-32deg);
+            background: inherit;
+        }
+
+        .brand .chat-mark { font-size: 26px; }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px;
+            border: 1px solid #e3e7ef;
+            border-radius: 99px;
+            background: #f3f5f9;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+
+        .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .status.connected { background: #e9f8ef; border-color: #d9f0e2; color: #237044; }
+        .status.disconnected { background: #fff3ed; border-color: #f5e4d8; color: #965127; }
+
+        .workspace {
+            width: min(100%, 1480px);
+            min-height: 0;
+            flex: 1;
+            margin-inline: auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
+            gap: 20px;
+            padding: 24px 26px;
+        }
+
+        .panel {
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 19px;
+            box-shadow: 0 8px 24px #2537660a, 0 2px 4px #25376604;
+        }
+
+        .panel-header {
+            min-height: 65px;
+            padding: 13px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px 14px;
+        }
+
+        .conversation-header { border-bottom: 1px solid var(--line); }
+        .chat-actions, .user-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .user-form label { color: var(--muted); font-size: 12px; font-weight: 650; }
+
+        .field {
+            min-width: 0;
+            height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 0 9px;
+            background: var(--muted-surface);
+            color: var(--ink);
+        }
+
+        #user-id-input { width: 72px; font: 12px var(--mono); }
+
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 7px 11px;
+            min-height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            color: var(--ink);
+            background: var(--surface);
+            font-size: 12px;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+
+        .button:not(:disabled):hover { color: var(--accent); background: var(--accent-light); border-color: #d5dcfa; }
+        .button.primary { border-color: var(--accent); color: white; background: var(--accent); }
+        .button.primary:not(:disabled):hover { color: white; background: var(--accent-hover); border-color: var(--accent-hover); }
+
+        #chat-box {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            overscroll-behavior: contain;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            background: linear-gradient(160deg, #f4f7fd, #fbfcff 70%);
+        }
+
+        .chat-welcome {
+            width: min(100%, 405px);
+            margin: auto;
+            padding: 18px 0;
+            text-align: center;
+        }
+
+        .chat-welcome .chat-mark {
+            width: 62px;
+            height: 62px;
+            margin: 0 auto 17px;
+            border: 1px solid #dfe5fc;
+            border-radius: 20px;
+            background: var(--accent-light);
+            color: var(--accent);
+            font-size: 41px;
+            box-shadow: 0 6px 14px #4054ce12;
+        }
+
+        .chat-welcome h3 { font-size: clamp(20px, 2vw, 26px); }
+        .prompt-list { display: grid; gap: 8px; margin: 20px auto 0; max-width: 320px; }
+
+        .prompt {
+            width: 100%;
+            justify-content: space-between;
+            text-align: start;
+            white-space: normal;
+            min-height: 43px;
+            padding: 8px 13px;
+            box-shadow: 0 2px 5px #25376606;
+        }
+
+        .prompt span { flex-shrink: 0; color: var(--accent); font-size: 16px; font-weight: 400; }
+        #chat-messages { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+
+        .message {
+            max-width: min(90%, 48rem);
+            padding: 11px 14px;
+            border: 1px solid var(--line);
+            border-radius: 15px 15px 15px 5px;
+            background: var(--surface);
+            box-shadow: 0 2px 8px #25376608;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--accent-light);
+            border-color: #dce3ff;
+            border-radius: 15px 15px 5px 15px;
+            color: #283a94;
+        }
+
+        .message.notice {
+            background: #fff7ef;
+            border-color: #f4e3d3;
+            color: #87532d;
+            font-size: 13px;
+        }
+
+        .reply-progress {
+            display: inline-flex;
+            align-self: flex-start;
+            flex-shrink: 0;
+            align-items: center;
+            gap: 9px;
+            margin-top: 12px;
+            padding: 8px 12px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .reply-dots { display: flex; gap: 3px; color: var(--accent); }
+        .reply-dots span { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+
+        .message-buttons { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+        .message-btn { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+
+        .composer {
+            display: flex;
+            gap: 9px;
+            padding: 15px 18px;
+            border-top: 1px solid var(--line);
+        }
+
+        #message-input { flex: 1; min-width: 0; height: 43px; padding-inline: 12px; }
+        #message-input::placeholder { color: var(--muted); }
+        .send-button { min-width: 74px; font-size: 14px; }
+
+        .debug-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 4px;
+            padding: 4px;
+            margin: 0 16px 14px;
+            border-radius: 10px;
+            background: var(--muted-surface);
+        }
+
+        .tab {
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 7px 2px;
+            color: var(--muted);
+            background: transparent;
+            font-size: 12px;
+            font-weight: 650;
+        }
+
+        .tab:hover { color: var(--accent); }
+        .tab[aria-pressed="true"] { color: var(--accent); background: var(--surface); border-color: #e3e8f6; box-shadow: 0 1px 3px #25376610; }
+
+        .debug-content {
+            flex: 1;
+            min-height: 0;
+            padding: 14px 16px 16px;
+            overflow: auto;
+            overscroll-behavior: contain;
+            border-top: 1px solid var(--line);
+            background: #fafbfe;
+        }
+
+        .debug-card {
+            overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+        }
+
+        .debug-card + .debug-card { margin-top: 12px; }
+
+        .debug-card-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 4px 12px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .count, #current-flow-name { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+        #current-flow-name { font-family: var(--mono); }
+
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+        th, td { padding: 8px 11px; text-align: start; overflow-wrap: anywhere; }
+        th { color: var(--muted); background: var(--muted-surface); font-weight: 650; }
+        tr + tr td { border-top: 1px solid var(--line); }
+        .flow-table th:last-child { width: 75px; }
+        .flow-row:hover td, .flow-row.active td { background: var(--accent-light); }
+
+        .flow-link {
+            display: block;
+            width: 100%;
+            border: 0;
+            padding: 0;
+            color: var(--accent);
+            background: transparent;
+            text-align: start;
+            overflow-wrap: anywhere;
+        }
+
+        .flow-link:hover { text-decoration: underline; }
+        .flow-status { font-size: 11px; color: var(--muted); white-space: nowrap; }
+        .flow-status.completed { color: #237044; }
+
+        #flow-diagram { padding: 12px; overflow: auto; }
+        #flow-diagram svg { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+
+        .no-flow, .empty-state { color: var(--muted); font-size: 12px; text-align: center; }
+        .empty-state { padding: 15px 9px; }
+
+        .no-flow {
+            min-height: 176px;
+            display: grid;
+            justify-items: center;
+            align-content: center;
+            gap: 10px;
+            border: 1px dashed var(--line);
+            border-radius: 9px;
+            padding: 14px;
+            background: var(--muted-surface);
+        }
+
+        .flow-mark {
+            position: relative;
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            background: var(--accent-light);
+            color: #596bd3;
+        }
+
+        .flow-mark::before {
+            content: "";
+            position: absolute;
+            inset: 17px 13px 17px;
+            border: 1px solid currentColor;
+            border-bottom: 0;
+        }
+
+        .flow-mark::after {
+            content: "";
+            position: absolute;
+            top: 10px;
+            left: 19px;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background: currentColor;
+            box-shadow: -10px 17px currentColor, 10px 17px currentColor;
+        }
+
+        .pattern-info { padding: 11px; margin-bottom: 10px; border-radius: 8px; background: var(--accent-light); overflow-wrap: anywhere; }
+        .pattern-info p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+        .slot-value { color: var(--accent-hover); font-family: var(--mono); font-size: 11px; }
+        .slot-null { color: var(--muted); font-style: italic; }
+
+        .event-item {
+            border-left: 3px solid #c8d2ef;
+            padding: 8px 10px;
+            margin-bottom: 7px;
+            border-radius: 5px;
+            background: var(--surface);
+            overflow-wrap: anywhere;
+            font-size: 12px;
+        }
+
+        .event-item[data-kind="user"] { border-color: var(--accent); background: var(--accent-light); }
+        .event-item[data-kind="bot"] { border-color: #62a983; background: #eef8f2; }
+        .event-type { color: var(--muted); font-size: 11px; font-weight: 650; }
+
+        pre {
+            margin: 0;
+            padding: 12px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            color: var(--muted);
+            font: 12px/1.55 var(--mono);
+        }
+
+        @media (max-width: 850px) {
+            body { height: auto; }
+            .appbar-inner { min-height: 60px; padding-inline: 15px; }
+            .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
+            .chat-panel { height: clamp(500px, calc(100dvh - 90px), 720px); }
+            .debug-panel { max-height: 640px; }
+        }
+
+        @media (max-width: 520px) {
+            .brand { gap: 8px; }
+            .brand h1 { font-size: 17px; }
+            .brand .chat-mark { width: 33px; height: 33px; font-size: 24px; border-radius: 9px; }
+            .panel { border-radius: 14px; }
+            .panel-header { padding: 12px; min-height: 56px; }
+            .conversation-header, .chat-actions { flex-wrap: wrap; }
+            .chat-actions { justify-content: space-between; flex: 1 1 auto; }
+            #chat-box { padding: 16px; }
+            .composer { padding: 11px; }
+            .send-button { min-width: 60px; }
+            .debug-tabs { margin-inline: 12px; }
+            .debug-content { padding: 12px; }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .button, .tab { transition: border-color .15s, color .15s, background-color .15s; }
+            .reply-dots span { animation: reply-pulse 1.2s ease-in-out infinite; }
+            .reply-dots span:nth-child(2) { animation-delay: .15s; }
+            .reply-dots span:nth-child(3) { animation-delay: .3s; }
+        }
+
+        @keyframes reply-pulse {
+            0%, 60%, 100% { opacity: .4; transform: translateY(0); }
+            30% { opacity: 1; transform: translateY(-2px); }
+        }
+    </style>
+</head>
+<body>
+    <header class="appbar">
+        <div class="appbar-inner">
+            <div class="brand">
+                <span class="chat-mark" aria-hidden="true"></span>
+                <h1>智能客服助手</h1>
+            </div>
+            <span id="status" class="status" role="status">正在连接</span>
+        </div>
+    </header>
+
+    <main class="workspace">
+        <section class="panel chat-panel" aria-labelledby="chat-title">
+            <div class="panel-header conversation-header">
+                <h2 id="chat-title">对话</h2>
+                <div class="chat-actions">
+                    <form id="user-form" class="user-form">
+                        <label for="user-id-input">用户 ID</label>
+                        <input class="field" type="text" id="user-id-input" value="1001" required>
+                        <button class="button" type="submit" data-requires-connection disabled>切换</button>
+                    </form>
+                    <button class="button" type="button" id="new-conversation"><span aria-hidden="true">＋</span>新建对话</button>
+                </div>
+            </div>
+
+            <div id="chat-box">
+                <div class="chat-welcome" id="chat-welcome">
+                    <span class="chat-mark" aria-hidden="true"></span>
+                    <h3>你好，需要什么帮助？</h3>
+                    <div class="prompt-list">
+                        <button class="button prompt" type="button" data-prompt="查询我的订单" data-requires-connection disabled>查询我的订单 <span aria-hidden="true">→</span></button>
+                        <button class="button prompt" type="button" data-prompt="支持哪些快递公司？" data-requires-connection disabled>支持哪些快递公司？ <span aria-hidden="true">→</span></button>
+                        <button class="button prompt" type="button" data-prompt="申请售后" data-requires-connection disabled>申请售后 <span aria-hidden="true">→</span></button>
+                        <button class="button prompt" type="button" data-prompt="示例轻量无线鼠标有什么特点？" data-requires-connection disabled>示例轻量无线鼠标有什么特点？ <span aria-hidden="true">→</span></button>
+                    </div>
+                </div>
+                <div id="chat-messages" role="log" aria-label="对话消息"></div>
+                <div class="message reply-progress" id="reply-progress" role="status" hidden>
+                    <span class="reply-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span id="reply-progress-text">正在回复…</span>
+                </div>
+            </div>
+
+            <form id="message-form" class="composer">
+                <input type="text" class="field" id="message-input" aria-label="消息" placeholder="输入消息…" autocomplete="off">
+                <button class="button primary send-button" type="submit" data-requires-connection disabled>发送</button>
+            </form>
+        </section>
+
+        <aside class="panel debug-panel" aria-labelledby="debug-title">
+            <div class="panel-header">
+                <h2 id="debug-title">会话调试</h2>
+                <button type="button" class="button" id="refresh-inspector">刷新状态</button>
+            </div>
+            <div class="debug-tabs" role="group" aria-label="调试视图">
+                <button type="button" class="tab" data-tab="flow" aria-controls="flow-tab" aria-pressed="true">流程</button>
+                <button type="button" class="tab" data-tab="slots" aria-controls="slots-tab" aria-pressed="false">槽位</button>
+                <button type="button" class="tab" data-tab="events" aria-controls="events-tab" aria-pressed="false">事件</button>
+                <button type="button" class="tab" data-tab="tracker" aria-controls="tracker-tab" aria-pressed="false">会话数据</button>
+            </div>
+            <div class="debug-content">
+                <div id="flow-tab" class="tab-content">
+                    <section class="debug-card" aria-labelledby="history-title">
+                        <div class="debug-card-header">
+                            <h3 id="history-title">流程历史</h3>
+                            <span class="count" id="flow-count">0 条</span>
+                        </div>
+                        <table class="flow-table">
+                            <thead><tr><th scope="col">流程</th><th scope="col">状态</th></tr></thead>
+                            <tbody id="flow-history"><tr><td colspan="2" class="empty-state">暂无流程记录</td></tr></tbody>
+                        </table>
+                    </section>
+                    <section class="debug-card" aria-labelledby="diagram-title">
+                        <div class="debug-card-header">
+                            <h3 id="diagram-title">流程图</h3>
+                            <span id="current-flow-name"></span>
+                        </div>
+                        <div id="flow-diagram"></div>
+                    </section>
+                </div>
+                <div id="slots-tab" class="tab-content debug-card" hidden>
+                    <table>
+                        <thead><tr><th scope="col">名称</th><th scope="col">值</th></tr></thead>
+                        <tbody id="slots-table"><tr><td colspan="2" class="empty-state">暂无槽位</td></tr></tbody>
+                    </table>
+                </div>
+                <div id="events-tab" class="tab-content" hidden>
+                    <div id="events-list"><p class="empty-state">暂无事件</p></div>
+                </div>
+                <div id="tracker-tab" class="tab-content debug-card" hidden>
+                    <pre id="tracker-json">{}</pre>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <template id="flow-empty">
+        <div class="no-flow"><span class="flow-mark" aria-hidden="true"></span><p>选择一条流程记录查看流程图</p></div>
+    </template>
+
+    <script>
+        let mermaidReady = false;
+        try {
+            if (typeof mermaid !== 'undefined') {
+                mermaid.initialize({
+                    startOnLoad: false,
+                    theme: 'base',
+                    themeVariables: {
+                        primaryColor: '#edf0ff',
+                        primaryBorderColor: '#a7b4eb',
+                        primaryTextColor: '#19223b',
+                        lineColor: '#69789f',
+                        edgeLabelBackground: '#f6f8fd',
+                    },
+                    flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+                });
+                mermaidReady = true;
+            }
+        } catch (error) {
+            console.warn('Mermaid 初始化失败', error);
+        }
+
+        let sessionId = 'inspect-' + Date.now();
+        let ws = null;
+        let flows = [];
+        let currentFlowId = null;
+        let currentFlowIndex = null;
+        let trackerData = null;
+        let diagramSequence = 0;
+        let requestSequence = 0;
+        let pendingReply = null;
+        const LONG_REPLY_DELAY_MS = 7000;
+
+        const byId = id => document.getElementById(id);
+        const isConnected = () => ws?.readyState === WebSocket.OPEN;
+
+        function updateControls() {
+            const waiting = pendingReply !== null;
+            const unavailable = waiting || !isConnected();
+            document.querySelectorAll('[data-requires-connection]').forEach(button => {
+                button.disabled = unavailable;
+            });
+            byId('new-conversation').disabled = waiting;
+        }
+
+        function updateConnection(connected) {
+            const status = byId('status');
+            status.textContent = connected ? '已连接' : '连接已断开';
+            status.className = connected ? 'status connected' : 'status disconnected';
+            updateControls();
+        }
+
+        function scrollChatToBottom() {
+            const box = byId('chat-box');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function finishReply() {
+            const reply = pendingReply;
+            if (!reply) return null;
+            clearTimeout(reply.timer);
+            pendingReply = null;
+            byId('reply-progress').hidden = true;
+            updateControls();
+            return reply;
+        }
+
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(protocol + '//' + location.host + '/api/stream');
+            ws.onopen = () => {
+                updateConnection(true);
+                ws.send(JSON.stringify({type: 'connect', session_id: sessionId}));
+                refreshState();
+            };
+            ws.onmessage = event => {
+                const response = JSON.parse(event.data);
+                const ownReply = pendingReply !== null && response.request_id === pendingReply.id;
+                if (response.request_id !== undefined && !ownReply) return;
+                const reply = ownReply ? finishReply() : null;
+                if (response.type === 'bot_response') {
+                    response.data.forEach(message => {
+                        addMessage(message.text || JSON.stringify(message), 'bot', message.buttons);
+                    });
+                    if (!response.data.length && reply?.emptyReplyMessage) {
+                        addMessage(reply.emptyReplyMessage, 'notice');
+                    }
+                    refreshState();
+                } else if (response.type === 'error') {
+                    addMessage('这条消息暂时处理失败，请稍后再试。', 'notice');
+                }
+            };
+            ws.onclose = () => {
+                if (finishReply()?.visible) {
+                    addMessage('连接中断，暂未收到这条消息的回复。', 'notice');
+                }
+                updateConnection(false);
+                setTimeout(connect, 3000);
+            };
+        }
+
+        function switchTab(name) {
+            document.querySelectorAll('[data-tab]').forEach(tab => {
+                tab.setAttribute('aria-pressed', tab.dataset.tab === name);
+            });
+            document.querySelectorAll('.tab-content').forEach(panel => {
+                panel.hidden = panel.id !== name + '-tab';
+            });
+        }
+
+        function addMessage(text, type, buttons) {
+            const message = document.createElement('div');
+            message.className = 'message ' + type;
+            message.textContent = text;
+
+            if (buttons?.length) {
+                const actions = document.createElement('div');
+                actions.className = 'message-buttons';
+                buttons.forEach(action => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'button message-btn';
+                    button.textContent = action.title;
+                    button.dataset.requiresConnection = '';
+                    button.disabled = pendingReply !== null || !isConnected();
+                    button.onclick = () => sendMessage(
+                        action.payload || action.title,
+                        action.title,
+                        '这个选项当前无法使用，请重新发起对应操作。',
+                    );
+                    actions.append(button);
+                });
+                message.append(actions);
+            }
+
+            byId('chat-welcome').hidden = true;
+            byId('chat-messages').append(message);
+            scrollChatToBottom();
+        }
+
+        function sendMessage(text, label = text, emptyReplyMessage = '暂未收到有效回复，可以换个问法试试。') {
+            if (!text || !isConnected() || pendingReply) return false;
+            const requestId = ++requestSequence;
+            ws.send(JSON.stringify({type: 'message', message: text, request_id: requestId}));
+
+            pendingReply = {
+                id: requestId,
+                visible: Boolean(label),
+                emptyReplyMessage: label ? emptyReplyMessage : null,
+            };
+            updateControls();
+            if (label) {
+                addMessage(label, 'user');
+                byId('reply-progress-text').textContent = '正在回复…';
+                byId('reply-progress').hidden = false;
+                scrollChatToBottom();
+                pendingReply.timer = setTimeout(() => {
+                    byId('reply-progress-text').textContent = '仍在处理，请稍候…';
+                    scrollChatToBottom();
+                }, LONG_REPLY_DELAY_MS);
+            }
+            return true;
+        }
+
+        function newConversation() {
+            if (pendingReply) return;
+            sessionId = 'inspect-' + Date.now();
+            currentFlowId = null;
+            currentFlowIndex = null;
+            trackerData = null;
+            byId('chat-messages').replaceChildren();
+            byId('chat-welcome').hidden = false;
+            byId('current-flow-name').textContent = '';
+            showEmptyFlow();
+            updateUI({});
+
+            if (isConnected()) {
+                ws.send(JSON.stringify({type: 'connect', session_id: sessionId}));
+                setUserId(false);
+                refreshState();
+            }
+            byId('message-input').focus();
+        }
+
+        function setUserId(showMessage = true) {
+            const userId = byId('user-id-input').value.trim();
+            if (userId) sendMessage('/SetSlots(user_id=' + userId + ')', showMessage ? '切换用户：' + userId : '', null);
+        }
+
+        async function refreshState() {
+            const requestedSession = sessionId;
+            try {
+                const response = await fetch('/api/tracker/' + requestedSession + '/full');
+                if (!response.ok) return;
+                const data = await response.json();
+                if (requestedSession !== sessionId) return;
+                trackerData = data;
+                updateUI(data);
+            } catch (error) {
+                console.error('刷新会话状态失败', error);
+            }
+        }
+
+        function addEmptyRow(tableBody, text) {
+            const cell = tableBody.insertRow().insertCell();
+            cell.colSpan = 2;
+            cell.className = 'empty-state';
+            cell.textContent = text;
+        }
+
+        function updateUI(data) {
+            const slotsTable = byId('slots-table');
+            const slots = Object.entries(data.slots || {});
+            slotsTable.replaceChildren();
+            slots.forEach(([name, value]) => {
+                const row = slotsTable.insertRow();
+                row.insertCell().textContent = name;
+                const valueCell = row.insertCell();
+                valueCell.className = value === null ? 'slot-value slot-null' : 'slot-value';
+                valueCell.textContent = JSON.stringify(value);
+            });
+            if (!slots.length) addEmptyRow(slotsTable, '暂无槽位');
+
+            const eventsList = byId('events-list');
+            const events = data.events || [];
+            eventsList.replaceChildren();
+            events.forEach(event => {
+                const item = document.createElement('div');
+                const type = document.createElement('div');
+                const text = document.createElement('div');
+                item.className = 'event-item';
+                item.dataset.kind = event.event;
+                type.className = 'event-type';
+                type.textContent = event.event;
+                text.textContent = event.text || '';
+                item.append(type, text);
+                eventsList.append(item);
+            });
+            if (!events.length) {
+                const empty = document.createElement('p');
+                empty.className = 'empty-state';
+                empty.textContent = '暂无事件';
+                eventsList.append(empty);
+            }
+
+            const flowHistory = byId('flow-history');
+            const history = data.flow_history || [];
+            byId('flow-count').textContent = history.length + ' 条';
+            flowHistory.replaceChildren();
+            history.forEach((entry, index) => {
+                const row = flowHistory.insertRow();
+                row.className = 'flow-row';
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'flow-link';
+                button.textContent = entry.flow_id;
+                button.setAttribute('aria-pressed', index === currentFlowIndex);
+                button.onclick = () => selectFlowByIndex(index, entry.flow_id);
+                row.classList.toggle('active', index === currentFlowIndex);
+                row.insertCell().append(button);
+
+                const status = row.insertCell();
+                status.className = entry.completed ? 'flow-status completed' : 'flow-status';
+                status.textContent = entry.completed ? '已完成' : '进行中';
+            });
+            if (!history.length) addEmptyRow(flowHistory, '暂无流程记录');
+
+            byId('tracker-json').textContent = JSON.stringify(data, null, 2);
+            if (!currentFlowId && data.active_flow) {
+                const index = history.findIndex(entry => entry.flow_id === data.active_flow);
+                selectFlowByIndex(index, data.active_flow);
+            }
+        }
+
+        async function refreshFlows() {
+            try {
+                const response = await fetch('/api/flows');
+                if (!response.ok) return;
+                flows = await response.json();
+                if (currentFlowId) renderFlowDiagram(currentFlowId);
+            } catch (error) {
+                console.error('加载流程失败', error);
+            }
+        }
+
+        function selectFlowByIndex(index, flowId) {
+            currentFlowIndex = index;
+            currentFlowId = flowId;
+            byId('flow-history').querySelectorAll('.flow-row').forEach((row, rowIndex) => {
+                row.classList.toggle('active', rowIndex === index);
+                row.querySelector('button').setAttribute('aria-pressed', rowIndex === index);
+            });
+            renderFlowDiagram(flowId);
+        }
+
+        function showEmptyFlow(text) {
+            const content = byId('flow-empty').content.cloneNode(true);
+            if (text) content.querySelector('p').textContent = text;
+            byId('flow-diagram').replaceChildren(content);
+        }
+
+        async function drawMermaid(target, source) {
+            if (mermaidReady) {
+                try {
+                    const {svg} = await mermaid.render('flow-chart-' + ++diagramSequence, source);
+                    target.innerHTML = svg;
+                    return;
+                } catch (error) {
+                    console.warn('流程图渲染失败', error);
+                }
+            }
+            const notice = document.createElement('p');
+            notice.className = 'empty-state';
+            notice.textContent = '暂时无法绘制流程图，下面是流程定义。';
+            const code = document.createElement('pre');
+            code.textContent = source;
+            target.replaceChildren(notice, code);
+        }
+
+        // 渲染 Flow 图
+        async function renderFlowDiagram(flowId) {
+            const flow = flows.find(f => f.id === flowId);
+            byId('current-flow-name').textContent = flowId;
+            const container = byId('flow-diagram');
+            
+            // 内置 patterns 的特殊处理（UI展示名称为pattern_xxx，实际触发action_xxx）
+            const builtinPatterns = {
+                'pattern_chitchat': {
+                    name: 'Chitchat Pattern',
+                    action: 'action_chitchat_response',
+                    description: '闲聊模式 - 处理非业务相关的闲聊对话',
+                    diagram: 'flowchart TD\n    start([用户输入]) --> detect{检测闲聊}\n    detect --> llm[LLM生成回复]\n    llm --> respond([返回闲聊回复])'
+                },
+                'pattern_cannot_handle': {
+                    name: 'Cannot Handle Pattern',
+                    action: 'action_default_fallback',
+                    description: '无法处理模式 - 当系统无法理解用户意图时触发',
+                    diagram: 'flowchart TD\n    start([用户输入]) --> detect{无法识别}\n    detect --> fallback[默认回复]\n    fallback --> respond([返回降级回复])'
+                },
+                'pattern_cancel': {
+                    name: 'Cancel Pattern',
+                    action: 'action_cancel_flow',
+                    description: '取消模式 - 用户取消当前对话流程',
+                    diagram: 'flowchart TD\n    start([用户输入]) --> detect{检测取消意图}\n    detect --> clear[清除当前Flow]\n    clear --> respond([确认取消])'
+                },
+                'pattern_session_start': {
+                    name: 'Session Start Pattern',
+                    action: 'action_session_start',
+                    description: '会话开始模式 - 新会话初始化',
+                    diagram: 'flowchart TD\n    start([会话开始]) --> init[初始化Tracker]\n    init --> greet[发送欢迎语]\n    greet --> listen([等待用户输入])'
+                },
+                'pattern_search': {
+                    name: 'Knowledge Search Pattern',
+                    action: 'action_trigger_search',
+                    description: '知识检索模式 - GraphRAG知识库检索，包含路由识别、混合检索、Cypher生成等完整流程',
+                    diagram: `flowchart TD
+    start([用户提问]) --> push[压入SearchStackFrame]
+    push --> policy[EnterpriseSearchPolicy处理]
+    policy --> hasRetriever{检索器可用?}
+    hasRetriever -->|否| noKB[utter_no_knowledge_base]
+    hasRetriever -->|是| route[1.标签路由<br/>LLM识别节点类型]
+    route --> routeFail{路由成功?}
+    routeFail -->|否| simpleRoute[降级: 简单关键词路由]
+    routeFail -->|是| retrieve[2.混合检索<br/>Vector + Fulltext]
+    simpleRoute --> retrieve
+    retrieve --> hasResults{有检索结果?}
+    hasResults -->|否| fallback[utter_no_relevant_answer_found]
+    hasResults -->|是| cypher[3.LLM生成Cypher查询]
+    cypher --> validate[4.Cypher校验与修正]
+    validate --> execute[5.执行Neo4j查询]
+    execute --> execFail{执行成功?}
+    execFail -->|否| retry[重试/降级处理]
+    execFail -->|是| format[6.格式化结果]
+    retry --> format
+    format --> respond([返回SearchResult])
+    fallback --> respond
+    noKB --> respond
+    
+    style push fill:#4a90d9,color:#fff
+    style policy fill:#5c6bc0,color:#fff
+    style route fill:#26a69a,color:#fff
+    style retrieve fill:#26a69a,color:#fff
+    style cypher fill:#26a69a,color:#fff
+    style validate fill:#26a69a,color:#fff
+    style execute fill:#26a69a,color:#fff
+    style format fill:#26a69a,color:#fff
+    style fallback fill:#ef5350,color:#fff
+    style noKB fill:#ef5350,color:#fff`
+                },
+                'pattern_completed': {
+                    name: 'Flow Completed Pattern',
+                    action: 'action_flow_completed',
+                    description: '流程完成模式 - Flow执行完成后询问用户是否还需要帮助',
+                    diagram: 'flowchart TD\n    start([Flow完成]) --> check{流程结束}\n    check --> ask[询问还需要什么帮助]\n    ask --> listen([等待用户输入])'
+                },
+                'pattern_human_handoff': {
+                    name: 'Human Handoff Pattern',
+                    action: 'action_human_handoff',
+                    description: '人工转接模式 - 将对话转接给人工客服',
+                    diagram: 'flowchart TD\n    start([用户请求]) --> detect{检测转人工意图}\n    detect --> handoff[转接人工客服]\n    handoff --> respond([通知用户等待])'
+                }
+            };
+            
+            const pattern = builtinPatterns[flowId];
+            if (pattern) {
+                const info = document.createElement('div');
+                const name = document.createElement('strong');
+                const description = document.createElement('p');
+                const action = document.createElement('p');
+                const diagram = document.createElement('div');
+                info.className = 'pattern-info';
+                name.textContent = pattern.name;
+                description.textContent = pattern.description;
+                action.textContent = '动作 ' + pattern.action;
+                info.append(name, description, action);
+                container.replaceChildren(info, diagram);
+                await drawMermaid(diagram, pattern.diagram);
+                return;
+            }
+            
+            if (!flow) {
+                showEmptyFlow('当前流程暂无流程图');
+                return;
+            }
+            
+            // 生成 Mermaid 图
+            let mermaidCode = 'flowchart TD\n';
+            flow.steps.forEach(step => {
+                const nodeId = step.id.replace(/[^a-zA-Z0-9]/g, '_');
+                const label = step.action || step.collect || step.id;
+                const shape = step.action ? '([' + label + '])' : step.collect ? '{{' + label + '}}' : '[' + label + ']';
+                mermaidCode += '    ' + nodeId + shape + '\n';
+                
+                // 处理 next 字段（可能是字符串、数组或对象）
+                // 辅助函数：从 target 提取目标节点ID
+                function extractTarget(target) {
+                    if (typeof target === 'string') {
+                        return target;
+                    } else if (Array.isArray(target) && target.length > 0) {
+                        // target 是嵌套步骤数组，取最后一个步骤的 next 或返回 END
+                        const lastStep = target[target.length - 1];
+                        if (lastStep.next) {
+                            return extractTarget(lastStep.next);
+                        }
+                        return 'END';
+                    }
+                    return null;
+                }
+                
+                const nextVal = step.next;
+                if (nextVal) {
+                    if (typeof nextVal === 'string') {
+                        // 简单字符串：直接连接
+                        if (nextVal.toLowerCase() !== 'end') {
+                            const nextId = nextVal.replace(/[^a-zA-Z0-9]/g, '_');
+                            mermaidCode += '    ' + nodeId + ' --> ' + nextId + '\n';
+                        } else {
+                            mermaidCode += '    ' + nodeId + ' --> END((End))\n';
+                        }
+                    } else if (Array.isArray(nextVal)) {
+                        // 条件数组：解析 if/then/else 结构
+                        nextVal.forEach(cond => {
+                            let target = extractTarget(cond.then || cond.else);
+                            const condLabel = cond.if ? cond.if.substring(0, 20).replace(/"/g, "'") : 'else';
+                            if (target) {
+                                if (target.toLowerCase() !== 'end') {
+                                    const targetId = target.replace(/[^a-zA-Z0-9]/g, '_');
+                                    mermaidCode += '    ' + nodeId + ' -->|' + condLabel + '| ' + targetId + '\n';
+                                } else {
+                                    mermaidCode += '    ' + nodeId + ' -->|' + condLabel + '| END((End))\n';
+                                }
+                            }
+                        });
+                    }
+                } else {
+                    // 无 next：连接到 END
+                    mermaidCode += '    ' + nodeId + ' --> END((End))\n';
+                }
+            });
+            
+            // 高亮当前步骤
+            if (trackerData && trackerData.flow_stack) {
+                const currentFrame = trackerData.flow_stack.find(f => f.flow_id === flowId);
+                if (currentFrame?.step_id) {
+                    const stepId = currentFrame.step_id.replace(/[^a-zA-Z0-9]/g, '_');
+                    mermaidCode += '    style ' + stepId + ' fill:#4054ce,color:#fff\n';
+                }
+            }
+            
+            const diagram = document.createElement('div');
+            container.replaceChildren(diagram);
+            await drawMermaid(diagram, mermaidCode);
+        }
+
+        document.querySelectorAll('[data-tab]').forEach(tab => {
+            tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+        });
+        document.querySelectorAll('[data-prompt]').forEach(prompt => {
+            prompt.addEventListener('click', () => sendMessage(prompt.dataset.prompt));
+        });
+        byId('message-form').addEventListener('submit', event => {
+            event.preventDefault();
+            const input = byId('message-input');
+            if (sendMessage(input.value.trim())) input.value = '';
+        });
+        byId('user-form').addEventListener('submit', event => {
+            event.preventDefault();
+            setUserId();
+        });
+        byId('new-conversation').addEventListener('click', newConversation);
+        byId('refresh-inspector').addEventListener('click', () => {
+            refreshState();
+            refreshFlows();
+        });
+
+        showEmptyFlow();
+        connect();
+        refreshFlows();
+    </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!setup.py
+!support_assistant/
+!support_assistant/**
+!demo/
+!demo/**
+**/.env*
+**/__pycache__/
+**/*.pyc
+**/models/
+**/*.pem
+**/*.key
